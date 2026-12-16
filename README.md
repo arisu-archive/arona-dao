@@ -96,12 +96,23 @@ Generated APIs track the game client and can change between module releases. Pin
 
 ## Release prerequisites
 
-Before remote `go get`, `go mod tidy`, or GitHub Actions CI can resolve this module without a temporary `GOWORK` overlay:
+### Current prerelease pins
 
-1. [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) must tag and publish `v2.1.0` (which introduces the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
-2. [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) must tag and publish `v0.15.0` with the corrected Global battle `FlatData.StatType` enum definitions (`AttackPower=2`, `DefensePower=3`, `HealPower=4`, `MoveSpeed=13`).
-3. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) must merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
-4. After `memorypack-go/v2 v2.1.0` and `arona-flatbuffers v0.15.0` are published, run `go mod tidy` and commit the resulting authentic `go.sum` entries before merging or tagging a release. Before that commit lands, the `verify` CI job materializes any missing release checksums for `memorypack-go/v2` and `arona-flatbuffers` via `go mod tidy` prior to `go build -mod=readonly ./...`, and skips tidying once `go.sum` is populated.
+`go.mod` currently pins genuine upstream commit prerelease pseudo-versions with committed authentic checksums in `go.sum`, so remote `go build -mod=readonly`, `go mod tidy`, and GitHub Actions CI resolve without a `GOWORK` overlay:
+
+- [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) pinned at `v2.0.1-0.20261215223231-49d3fb79fb81` (introducing the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
+- [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) pinned at `v0.14.1-0.20261216040704-8bec45cc53d2` (including the corrected Global battle `FlatData.StatType` enum definitions: `AttackPower=2`, `DefensePower=3`, `HealPower=4`, `MoveSpeed=13`).
+
+Because `go.sum` contains checksums for both pinned versions, the `verify` CI job skips `go mod tidy` and runs directly against `-mod=readonly`.
+
+### Before tagging a stable release
+
+Before switching off the prerelease pseudo-version pins and tagging a stable `arona-dao` release:
+
+1. [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) should tag and publish its stable release (planned `v2.1.0`).
+2. [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) should tag and publish its stable release (planned `v0.15.0`).
+3. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) should merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
+4. Once `memorypack-go/v2` and `arona-flatbuffers` tags are published, update `go.mod` to those tagged releases, run `go mod tidy`, and commit the resulting authentic `go.sum` entries before tagging a release.
 
 ## Documentation
 
