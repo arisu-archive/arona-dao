@@ -100,7 +100,7 @@ Before remote `go get`, `go mod tidy`, or GitHub Actions CI can resolve this mod
 
 1. [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) must tag and publish `v2.1.0` (which introduces the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
 2. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) must merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
-3. After `memorypack-go/v2 v2.1.0` is published, run `go mod tidy` to record its verified `go.sum` entries.
+3. After `memorypack-go/v2 v2.1.0` is published, run `go mod tidy` and commit the resulting authentic `go.sum` entries before merging or tagging a release. Before that commit lands, the `verify` CI job materializes missing `memorypack-go/v2` release checksums via `go mod tidy` prior to `go build -mod=readonly ./...`, and skips tidying once `go.sum` is populated.
 
 ## Documentation
 

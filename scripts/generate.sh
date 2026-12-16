@@ -29,8 +29,26 @@ repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_root"
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/arona-dao-gen.XXXXXX")
+committed=0
+swapped=0
+had_battle=0
+had_version=0
+
 cleanup() {
+	local status=$?
+	if [ "$committed" -eq 0 ] && [ "$swapped" -eq 1 ]; then
+		rm -rf battle
+		if [ "$had_battle" -eq 1 ] && [ -d "$tmp_dir/battle.backup" ]; then
+			mv "$tmp_dir/battle.backup" battle 2>/dev/null || cp -Rp "$tmp_dir/battle.backup" battle || true
+		fi
+		if [ "$had_version" -eq 1 ] && [ -f "$tmp_dir/version.backup" ]; then
+			cp -p "$tmp_dir/version.backup" version.txt 2>/dev/null || true
+		else
+			rm -f version.txt
+		fi
+	fi
 	rm -rf "$tmp_dir"
+	exit "$status"
 }
 trap cleanup EXIT
 
@@ -89,22 +107,24 @@ if [ -d battle ]; then
 	while IFS= read -r -d '' test_file; do
 		cp -p "$test_file" "$stage_dir/"
 	done < <(find battle -maxdepth 1 -type f -name '*_test.go' -print0)
+	cp -Rp battle "$tmp_dir/battle.backup"
+	had_battle=1
 fi
 
-if [ -d battle ]; then
-	mv battle "$tmp_dir/battle.prev"
-fi
-if ! mv "$stage_dir" battle; then
-	rm -rf battle
-	if [ -d "$tmp_dir/battle.prev" ]; then
-		mv "$tmp_dir/battle.prev" battle
-	fi
-	exit 1
+if [ -f version.txt ]; then
+	cp -p version.txt "$tmp_dir/version.backup"
+	had_version=1
 fi
 
-printf '%s' "$version" > "$tmp_dir/version.txt"
-mv "$tmp_dir/version.txt" version.txt
+printf '%s' "$version" > "$tmp_dir/version.new"
 
-if [ "${SKIP_LINT:-0}" != "1" ]; then
+swapped=1
+rm -rf battle
+mv "$stage_dir" battle
+
+if [ "${SKIP_LINT:-0}" != "1" ] && [ "${SKIP_LINT:-0}" != "true" ]; then
 	golangci-lint run --fix ./...
 fi
+
+mv "$tmp_dir/version.new" version.txt
+committed=1

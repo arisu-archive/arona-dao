@@ -16,7 +16,12 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go build ./...
+      - name: Materialize missing runtime checksums
+        run: |
+          if ! grep -q '^github\.com/arisu-archive/memorypack-go/v2 ' go.sum; then
+            go mod tidy
+          fi
+      - run: go build -mod=readonly ./...
       - run: go vet ./...
       - run: go test -race ./...
       - uses: golangci/golangci-lint-action@v9

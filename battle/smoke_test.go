@@ -15,6 +15,23 @@ import (
 	"github.com/arisu-archive/arona-dao/battle"
 )
 
+// Independently verified numeric enum IDs from Global 1.96.484093 DiffableCs .cs sources.
+const (
+	csTargetSortCriteriaHPRate int32 = 3  // MX/Logic/Skills/TargetSortCriteria.cs
+	csTargetSortOrderLowest    int32 = 2  // MX/Logic/BattleEntities/TargetSortOrder.cs
+	csAutoUseConditionHpUnder  int32 = 2  // MX/Logic/Skills/AutoUseConditionType.cs
+	csModifierCheckCasterAlly  int32 = 2  // MX/Logic/Data/ModifierCheckTarget.cs
+	csManualSkillStrategyBuff  int32 = 2  // MX/Logic/Skills/Manual/ManualSkillTypes.cs
+	csLogicEffectCategoryHeal  int32 = 2  // FlatData/LogicEffectCategory.cs
+	csLogicEffectCategoryBuff  int32 = 3  // FlatData/LogicEffectCategory.cs
+	csExtraStatInvokerMaxHP    int32 = 3  // MX/Logic/Skills/ExtraStatType.cs
+	csBounceCheckTimingDefualt int32 = 0  // MX/Logic/Data/BounceConditionCheckTiming.cs
+	csFlatDataStatAttackPower  int32 = 2  // FlatData/StatType.cs
+	csFlatDataStatDefensePower int32 = 3  // FlatData/StatType.cs
+	csFlatDataStatHealPower    int32 = 4  // FlatData/StatType.cs
+	csFlatDataStatMoveSpeed    int32 = 13 // FlatData/StatType.cs
+)
+
 type wireBuilder struct {
 	buf bytes.Buffer
 }
@@ -71,23 +88,67 @@ func (w *wireBuilder) bytes() []byte {
 	return w.buf.Bytes()
 }
 
+func buildTargetSortRulePayload(sortStatID int32) []byte {
+	var w wireBuilder
+	// TargetSortRule has 8 fields with IsValid FIRST.
+	w.writeByte(8)
+	w.writeBool(true)                        // 0: IsValid (first)
+	w.writeInt32(csTargetSortCriteriaHPRate) // 1: SortCriteria (HPRate=3)
+	w.writeInt32(sortStatID)                 // 2: SortStat (FlatData.StatType)
+	w.writeString("hp_ratio")                // 3: SortParameter
+	w.writeInt32(csTargetSortOrderLowest)    // 4: OrderBy (Lowest=2)
+	w.writeInt32(2)                          // 5: Reindexing
+	w.writeInt32(3)                          // 6: AllowedSummonedCount
+	w.writeBool(false)                       // 7: RandomTargetSelect
+	return w.bytes()
+}
+
 func buildLogicEffectPayload() []byte {
 	var w wireBuilder
 	// Union tag 5 -> AddSkillCostEffectDAO (11 base fields + 1 derived field = 12).
 	w.writeByte(5)
 	w.writeByte(12)
-	w.writeInt32(5)                                       // Level
-	w.writeString("CH0346_Ex01_Effect03")                 // GroupId
-	w.writeInt32(int32(flatdata.LogicEffectCategoryBuff)) // Category
-	w.writeString("tmpl_cost")                            // TemplateId
-	w.writeInt32(2)                                       // Channel
-	w.writeInt64(10000)                                   // ApplyRate
-	w.writeString("vfx_cost")                             // CommonVisualId
-	w.writeUint32(0x12345678)                             // CommonVisualHash
-	w.writeInt32(7)                                       // PriorityWhenSameFrame
-	w.writeBool(true)                                     // CanApplyTSAInteractingCharacter
-	w.writeBool(false)                                    // CanApplyNotAliveTarget
-	w.writeInt64(2500)                                    // Amount
+	w.writeInt32(5)                         // Level
+	w.writeString("CH0346_Ex01_Effect03")   // GroupId
+	w.writeInt32(csLogicEffectCategoryBuff) // Category (Buff=3)
+	w.writeString("tmpl_cost")              // TemplateId
+	w.writeInt32(2)                         // Channel
+	w.writeInt64(10000)                     // ApplyRate
+	w.writeString("vfx_cost")               // CommonVisualId
+	w.writeUint32(0x12345678)               // CommonVisualHash
+	w.writeInt32(7)                         // PriorityWhenSameFrame
+	w.writeBool(true)                       // CanApplyTSAInteractingCharacter
+	w.writeBool(false)                      // CanApplyNotAliveTarget
+	w.writeInt64(2500)                      // Amount
+	return w.bytes()
+}
+
+func buildHealEffectPayload(bonusSourceID int32) []byte {
+	var w wireBuilder
+	// Union tag 35 -> HealEffectDAO (11 base fields + 10 derived fields = 21).
+	w.writeByte(35)
+	w.writeByte(21)
+	w.writeInt32(8)                         // Level
+	w.writeString("CH0346_Ex01_Heal01")     // GroupId
+	w.writeInt32(csLogicEffectCategoryHeal) // Category (Heal=2)
+	w.writeString("tmpl_heal")              // TemplateId
+	w.writeInt32(1)                         // Channel
+	w.writeInt64(10000)                     // ApplyRate
+	w.writeNullString()                     // CommonVisualId
+	w.writeUint32(0x0000007b)               // CommonVisualHash
+	w.writeInt32(7)                         // PriorityWhenSameFrame
+	w.writeBool(true)                       // CanApplyTSAInteractingCharacter
+	w.writeBool(false)                      // CanApplyNotAliveTarget
+	w.writeInt64(100)                       // Amount
+	w.writeInt32(bonusSourceID)             // BonusSource (FlatData.StatType)
+	w.writeInt64(200)                       // BonusRate
+	w.writeInt32(csExtraStatInvokerMaxHP)   // ExtraStatSource (InvokerMaxHP=3)
+	w.writeInt64(300)                       // ExtraStatRate
+	w.writeNullString()                     // ChangeRateByCost
+	w.writeBool(false)                      // ForceFloaterHide
+	w.writeBool(true)                       // ApplyHealRate
+	w.writeBool(false)                      // ApplyHealRateByArmorType
+	w.writeBool(false)                      // ApplyHealRateByBulletType
 	return w.bytes()
 }
 
@@ -96,10 +157,10 @@ func buildSkillLogicPayload() []byte {
 	// Union tag 0 -> ManualSkillDAO (2 base fields + 2 derived fields = 4).
 	w.writeByte(0)
 	w.writeByte(4)
-	w.writeString("EX_Manual")                                // Name
-	w.writeString("CH0346_Ex01")                              // SkillDataKey
-	w.writeInt32(0)                                           // Abilities (empty slice)
-	w.writeInt32(int32(battle.ManualSkillTypes_StrategyBuff)) // ManualSkillType
+	w.writeString("EX_Manual")              // Name
+	w.writeString("CH0346_Ex01")            // SkillDataKey
+	w.writeInt32(0)                         // Abilities (empty slice)
+	w.writeInt32(csManualSkillStrategyBuff) // ManualSkillType (StrategyBuff=2)
 	return w.bytes()
 }
 
@@ -157,19 +218,7 @@ func assertJSONInt(t *testing.T, obj map[string]any, key string, want int64) {
 func TestTargetSortRuleIsValidFirst(t *testing.T) {
 	t.Parallel()
 
-	var w wireBuilder
-	// TargetSortRule has 8 fields with IsValid FIRST.
-	w.writeByte(8)
-	w.writeBool(true)                                     // 0: IsValid (first)
-	w.writeInt32(int32(battle.TargetSortCriteria_HPRate)) // 1: SortCriteria
-	w.writeInt32(int32(flatdata.StatTypeCriticalRate))    // 2: SortStat
-	w.writeString("hp_ratio")                             // 3: SortParameter
-	w.writeInt32(int32(battle.TargetSortOrder_Lowest))    // 4: OrderBy
-	w.writeInt32(2)                                       // 5: Reindexing
-	w.writeInt32(3)                                       // 6: AllowedSummonedCount
-	w.writeBool(false)                                    // 7: RandomTargetSelect
-
-	r := memorypack.NewReader(w.bytes())
+	r := memorypack.NewReader(buildTargetSortRulePayload(csFlatDataStatDefensePower))
 	var got battle.TargetSortRule
 	if err := r.ReadValue(&got); err != nil {
 		t.Fatalf("ReadValue(TargetSortRule) failed: %v", err)
@@ -181,16 +230,16 @@ func TestTargetSortRuleIsValidFirst(t *testing.T) {
 		t.Fatal("TargetSortRule.IsValid = false, want true")
 	}
 	if got.SortCriteria != battle.TargetSortCriteria_HPRate {
-		t.Fatalf("SortCriteria = %d, want %d", got.SortCriteria, battle.TargetSortCriteria_HPRate)
+		t.Fatalf("SortCriteria = %d, want TargetSortCriteria_HPRate (%d)", got.SortCriteria, battle.TargetSortCriteria_HPRate)
 	}
-	if got.SortStat != flatdata.StatTypeCriticalRate {
-		t.Fatalf("SortStat = %d, want %d", got.SortStat, flatdata.StatTypeCriticalRate)
+	if got.SortStat != flatdata.StatTypeDefensePower {
+		t.Fatalf("SortStat = %d, want flatdata.StatTypeDefensePower (%d)", got.SortStat, flatdata.StatTypeDefensePower)
 	}
 	if got.SortParameter == nil || *got.SortParameter != "hp_ratio" {
 		t.Fatalf("SortParameter = %v, want %q", got.SortParameter, "hp_ratio")
 	}
 	if got.OrderBy != battle.TargetSortOrder_Lowest {
-		t.Fatalf("OrderBy = %d, want %d", got.OrderBy, battle.TargetSortOrder_Lowest)
+		t.Fatalf("OrderBy = %d, want TargetSortOrder_Lowest (%d)", got.OrderBy, battle.TargetSortOrder_Lowest)
 	}
 	if got.Reindexing != 2 || got.AllowedSummonedCount != 3 || got.RandomTargetSelect {
 		t.Fatalf("unexpected trailing fields: %+v", got)
@@ -201,9 +250,9 @@ func TestTargetSortRuleIsValidFirst(t *testing.T) {
 		t.Fatalf("json.Marshal(TargetSortRule) failed: %v", err)
 	}
 	obj := decodeJSONMap(t, rawJSON)
-	assertJSONInt(t, obj, "SortCriteria", int64(battle.TargetSortCriteria_HPRate))
-	assertJSONInt(t, obj, "SortStat", int64(flatdata.StatTypeCriticalRate))
-	assertJSONInt(t, obj, "OrderBy", int64(battle.TargetSortOrder_Lowest))
+	assertJSONInt(t, obj, "SortCriteria", int64(csTargetSortCriteriaHPRate))
+	assertJSONInt(t, obj, "SortStat", int64(csFlatDataStatDefensePower))
+	assertJSONInt(t, obj, "OrderBy", int64(csTargetSortOrderLowest))
 }
 
 func TestAutoUseRuleDAOIsValidLast(t *testing.T) {
@@ -212,17 +261,17 @@ func TestAutoUseRuleDAOIsValidLast(t *testing.T) {
 	var w wireBuilder
 	// AutoUseRuleDAO has 11 fields with IsValid LAST.
 	w.writeByte(11)
-	w.writeInt32(int32(battle.AutoUseConditionType_HpUnder))   // 0: ConditionType
-	w.writeString("5000")                                      // 1: ConditionArgument
-	w.writeInt32(int32(battle.ModifierCheckTarget_CasterAlly)) // 2: ConditionCheckTarget
-	w.writeInt64(1500)                                         // 3: CoolTimeNotTrigger
-	w.writeInt32(3)                                            // 4: TryCount
-	w.writeBool(true)                                          // 5: ResetTryCountUseSkill
-	w.writeInt32(10000)                                        // 6: TriggerRate
-	w.writeInt32(5)                                            // 7: MaxTriggerCount
-	w.writeBool(false)                                         // 8: CheckMountStatus
-	w.writeInt32(0)                                            // 9: TryToUseSkillModifiers (empty slice)
-	w.writeBool(true)                                          // 10: IsValid (last)
+	w.writeInt32(csAutoUseConditionHpUnder) // 0: ConditionType (HpUnder=2)
+	w.writeString("5000")                   // 1: ConditionArgument
+	w.writeInt32(csModifierCheckCasterAlly) // 2: ConditionCheckTarget (CasterAlly=2)
+	w.writeInt64(1500)                      // 3: CoolTimeNotTrigger
+	w.writeInt32(3)                         // 4: TryCount
+	w.writeBool(true)                       // 5: ResetTryCountUseSkill
+	w.writeInt32(10000)                     // 6: TriggerRate
+	w.writeInt32(5)                         // 7: MaxTriggerCount
+	w.writeBool(false)                      // 8: CheckMountStatus
+	w.writeInt32(0)                         // 9: TryToUseSkillModifiers (empty slice)
+	w.writeBool(true)                       // 10: IsValid (last)
 
 	r := memorypack.NewReader(w.bytes())
 	var got battle.AutoUseRuleDAO
@@ -236,13 +285,13 @@ func TestAutoUseRuleDAOIsValidLast(t *testing.T) {
 		t.Fatal("AutoUseRuleDAO.IsValid = false, want true")
 	}
 	if got.ConditionType != battle.AutoUseConditionType_HpUnder {
-		t.Fatalf("ConditionType = %d, want %d", got.ConditionType, battle.AutoUseConditionType_HpUnder)
+		t.Fatalf("ConditionType = %d, want AutoUseConditionType_HpUnder (%d)", got.ConditionType, battle.AutoUseConditionType_HpUnder)
 	}
 	if got.ConditionArgument == nil || *got.ConditionArgument != "5000" {
 		t.Fatalf("ConditionArgument = %v, want %q", got.ConditionArgument, "5000")
 	}
 	if got.ConditionCheckTarget != battle.ModifierCheckTarget_CasterAlly {
-		t.Fatalf("ConditionCheckTarget = %d, want %d", got.ConditionCheckTarget, battle.ModifierCheckTarget_CasterAlly)
+		t.Fatalf("ConditionCheckTarget = %d, want ModifierCheckTarget_CasterAlly (%d)", got.ConditionCheckTarget, battle.ModifierCheckTarget_CasterAlly)
 	}
 	if got.CoolTimeNotTrigger != 1500 || got.TryCount != 3 || !got.ResetTryCountUseSkill ||
 		got.TriggerRate != 10000 || got.MaxTriggerCount != 5 || got.CheckMountStatus {
@@ -254,8 +303,8 @@ func TestAutoUseRuleDAOIsValidLast(t *testing.T) {
 		t.Fatalf("json.Marshal(AutoUseRuleDAO) failed: %v", err)
 	}
 	obj := decodeJSONMap(t, rawJSON)
-	assertJSONInt(t, obj, "ConditionType", int64(battle.AutoUseConditionType_HpUnder))
-	assertJSONInt(t, obj, "ConditionCheckTarget", int64(battle.ModifierCheckTarget_CasterAlly))
+	assertJSONInt(t, obj, "ConditionType", int64(csAutoUseConditionHpUnder))
+	assertJSONInt(t, obj, "ConditionCheckTarget", int64(csModifierCheckCasterAlly))
 }
 
 func TestDecodeLogicEffectAndNumericEnumJSON(t *testing.T) {
@@ -283,9 +332,84 @@ func TestDecodeLogicEffectAndNumericEnumJSON(t *testing.T) {
 	if obj["$type"] != "AddSkillCostEffectDAO" {
 		t.Fatalf("$type = %v, want AddSkillCostEffectDAO", obj["$type"])
 	}
-	assertJSONInt(t, obj, "Category", int64(flatdata.LogicEffectCategoryBuff))
+	assertJSONInt(t, obj, "Category", int64(csLogicEffectCategoryBuff))
 	assertJSONInt(t, obj, "Level", 5)
 	assertJSONInt(t, obj, "Amount", 2500)
+}
+
+func TestDecodeHealEffectAndBattleStatTypes(t *testing.T) {
+	t.Parallel()
+
+	decoded, err := battle.DecodeLogicEffect(buildHealEffectPayload(csFlatDataStatAttackPower))
+	if err != nil {
+		t.Fatalf("DecodeLogicEffect(HealEffectDAO) failed: %v", err)
+	}
+	heal, ok := decoded.(*battle.HealEffectDAO)
+	if !ok {
+		t.Fatalf("decoded type = %T, want *battle.HealEffectDAO", decoded)
+	}
+	if heal.Category != flatdata.LogicEffectCategoryHeal {
+		t.Fatalf("Category = %d, want flatdata.LogicEffectCategoryHeal (%d)", heal.Category, flatdata.LogicEffectCategoryHeal)
+	}
+	if heal.Amount != 100 || heal.BonusRate != 200 || heal.ExtraStatRate != 300 || !heal.ApplyHealRate {
+		t.Fatalf("unexpected HealEffectDAO fields: %+v", heal)
+	}
+	if heal.ExtraStatSource != battle.ExtraStatType_InvokerMaxHP {
+		t.Fatalf("ExtraStatSource = %d, want ExtraStatType_InvokerMaxHP (%d)", heal.ExtraStatSource, battle.ExtraStatType_InvokerMaxHP)
+	}
+	if heal.BonusSource != flatdata.StatTypeAttackPower {
+		t.Fatalf("BonusSource = %d, want flatdata.StatTypeAttackPower (%d)", heal.BonusSource, flatdata.StatTypeAttackPower)
+	}
+
+	rawJSON, marshalErr := json.Marshal(heal)
+	if marshalErr != nil {
+		t.Fatalf("json.Marshal(HealEffectDAO) failed: %v", marshalErr)
+	}
+	obj := decodeJSONMap(t, rawJSON)
+	if obj["$type"] != "HealEffectDAO" {
+		t.Fatalf("$type = %v, want HealEffectDAO", obj["$type"])
+	}
+	assertJSONInt(t, obj, "Category", int64(csLogicEffectCategoryHeal))
+	assertJSONInt(t, obj, "BonusSource", int64(csFlatDataStatAttackPower))
+	assertJSONInt(t, obj, "ExtraStatSource", int64(csExtraStatInvokerMaxHP))
+
+	// Exercise MoveSpeed=13 on TargetSortRule wire decode and typed comparison.
+	r := memorypack.NewReader(buildTargetSortRulePayload(csFlatDataStatMoveSpeed))
+	var sortRule battle.TargetSortRule
+	if readErr := r.ReadValue(&sortRule); readErr != nil {
+		t.Fatalf("ReadValue(TargetSortRule MoveSpeed) failed: %v", readErr)
+	}
+	if sortRule.SortStat != flatdata.StatTypeMoveSpeed {
+		t.Fatalf("SortStat = %d, want flatdata.StatTypeMoveSpeed (%d)", sortRule.SortStat, flatdata.StatTypeMoveSpeed)
+	}
+
+	// Exercise HealPower=4 wire decode and JSON parity (and confirm HealPower is distinct from minigame CriticalRate=4).
+	healPowerDecoded, healErr := battle.DecodeLogicEffect(buildHealEffectPayload(csFlatDataStatHealPower))
+	if healErr != nil {
+		t.Fatalf("DecodeLogicEffect(HealEffectDAO HealPower) failed: %v", healErr)
+	}
+	healPower, ok := healPowerDecoded.(*battle.HealEffectDAO)
+	if !ok {
+		t.Fatalf("decoded type = %T, want *battle.HealEffectDAO", healPowerDecoded)
+	}
+	if int32(healPower.BonusSource) != csFlatDataStatHealPower {
+		t.Fatalf("HealPower BonusSource = %d, want %d", healPower.BonusSource, csFlatDataStatHealPower)
+	}
+	healPowerJSON, hpErr := json.Marshal(healPower)
+	if hpErr != nil {
+		t.Fatalf("json.Marshal(HealEffectDAO HealPower) failed: %v", hpErr)
+	}
+	assertJSONInt(t, decodeJSONMap(t, healPowerJSON), "BonusSource", int64(csFlatDataStatHealPower))
+}
+
+func TestPreservedUpstreamEnumSpellings(t *testing.T) {
+	t.Parallel()
+
+	//nolint:misspell // upstream C# BounceConditionCheckTiming enum spells this identifier Defualt.
+	if int32(battle.BounceConditionCheckTiming_Defualt) != csBounceCheckTimingDefualt {
+		//nolint:misspell // upstream C# BounceConditionCheckTiming enum spells this identifier Defualt.
+		t.Fatalf("BounceConditionCheckTiming_Defualt = %d, want %d", battle.BounceConditionCheckTiming_Defualt, csBounceCheckTimingDefualt)
+	}
 }
 
 func TestDecodeSkillLogicAndNumericEnumJSON(t *testing.T) {
@@ -312,7 +436,7 @@ func TestDecodeSkillLogicAndNumericEnumJSON(t *testing.T) {
 	if obj["$type"] != "ManualSkillDAO" {
 		t.Fatalf("$type = %v, want ManualSkillDAO", obj["$type"])
 	}
-	assertJSONInt(t, obj, "ManualSkillType", int64(battle.ManualSkillTypes_StrategyBuff))
+	assertJSONInt(t, obj, "ManualSkillType", int64(csManualSkillStrategyBuff))
 }
 
 func TestDecodeSkillVisual(t *testing.T) {
