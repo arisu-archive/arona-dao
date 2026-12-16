@@ -96,23 +96,19 @@ Generated APIs track the game client and can change between module releases. Pin
 
 ## Release prerequisites
 
-### Current prerelease pins
+### Tagged dependency pins
 
-`go.mod` currently pins genuine upstream commit prerelease pseudo-versions with committed authentic checksums in `go.sum`, so remote `go build -mod=readonly`, `go mod tidy`, and GitHub Actions CI resolve without a `GOWORK` overlay:
+`go.mod` pins both upstream modules to tagged stable releases with committed authentic checksums in `go.sum`, so remote `go build -mod=readonly`, `go mod tidy`, and GitHub Actions CI resolve without a `GOWORK` overlay:
 
-- [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) pinned at `v2.0.1-0.20261215223231-49d3fb79fb81` (introducing the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
-- [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) pinned at `v0.14.1-0.20261216040704-8bec45cc53d2` (including the corrected Global battle `FlatData.StatType` enum definitions: `AttackPower=2`, `DefensePower=3`, `HealPower=4`, `MoveSpeed=13`).
+- [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) pinned at `v2.1.0` (introducing the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
+- [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) pinned at `v0.15.0` (including the corrected Global battle `FlatData.StatType` enum definitions: `AttackPower=2`, `DefensePower=3`, `HealPower=4`, `MoveSpeed=13`).
 
-Because `go.sum` contains checksums for both pinned versions, the `verify` CI job skips `go mod tidy` and runs directly against `-mod=readonly`.
+Because `go.sum` contains checksums for both pinned releases, the `verify` CI job skips `go mod tidy` and runs directly against `-mod=readonly`.
 
-### Before tagging a stable release
+### Generator baseline
 
-Before switching off the prerelease pseudo-version pins and tagging a stable `arona-dao` release:
-
-1. [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) should tag and publish its stable release (planned `v2.1.0`).
-2. [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) should tag and publish its stable release (planned `v0.15.0`).
-3. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) should merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
-4. Once `memorypack-go/v2` and `arona-flatbuffers` tags are published, update `go.mod` to those tagged releases, run `go mod tidy`, and commit the resulting authentic `go.sum` entries before tagging a release.
+- Automated model regeneration in [`generate.yml`](.github/workflows/generate.yml) and [`scripts/generate.sh`](scripts/generate.sh) continues to invoke `github.com/arisu-archive/bluearchive-togo/cmd/ba-togo@latest` with `--target go-memorypack`.
+- The `go-memorypack` generator baseline requires [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) `v1.9.0` or later (with pure `DiffableCs` ordering support) when resolving `@latest`; for offline or custom local runs, use the `BA_TOGO_BIN` override shown above.
 
 ## Documentation
 
