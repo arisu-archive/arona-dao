@@ -16,9 +16,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Materialize missing runtime checksums
+      - name: Materialize missing release checksums
         run: |
-          if ! grep -q '^github\.com/arisu-archive/memorypack-go/v2 ' go.sum; then
+          needs_tidy=false
+          for mod in github.com/arisu-archive/memorypack-go/v2 github.com/arisu-archive/arona-flatbuffers; do
+            ver=$(awk -v m="$mod" '$1 == m { print $2; exit } $1 == "require" && $2 == m { print $3; exit }' go.mod)
+            ver=${ver%$'\r'}
+            if [ -n "$ver" ] && ! grep -Fq "${mod} ${ver} " go.sum; then
+              needs_tidy=true
+            fi
+          done
+          if [ "$needs_tidy" = "true" ]; then
             go mod tidy
           fi
       - run: go build -mod=readonly ./...

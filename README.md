@@ -99,8 +99,9 @@ Generated APIs track the game client and can change between module releases. Pin
 Before remote `go get`, `go mod tidy`, or GitHub Actions CI can resolve this module without a temporary `GOWORK` overlay:
 
 1. [`memorypack-go/v2`](https://github.com/arisu-archive/memorypack-go) must tag and publish `v2.1.0` (which introduces the `/v2` module path, `Unmanaged` struct support, and flattened embedded struct decoding).
-2. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) must merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
-3. After `memorypack-go/v2 v2.1.0` is published, run `go mod tidy` and commit the resulting authentic `go.sum` entries before merging or tagging a release. Before that commit lands, the `verify` CI job materializes missing `memorypack-go/v2` release checksums via `go mod tidy` prior to `go build -mod=readonly ./...`, and skips tidying once `go.sum` is populated.
+2. [`arona-flatbuffers`](https://github.com/arisu-archive/arona-flatbuffers) must tag and publish `v0.15.0` with the corrected Global battle `FlatData.StatType` enum definitions (`AttackPower=2`, `DefensePower=3`, `HealPower=4`, `MoveSpeed=13`).
+3. [`bluearchive-togo`](https://github.com/arisu-archive/bluearchive-togo) must merge and publish the `go-memorypack` pure DiffableCs ordering support so `generate.yml` can invoke `ba-togo@latest`.
+4. After `memorypack-go/v2 v2.1.0` and `arona-flatbuffers v0.15.0` are published, run `go mod tidy` and commit the resulting authentic `go.sum` entries before merging or tagging a release. Before that commit lands, the `verify` CI job materializes any missing release checksums for `memorypack-go/v2` and `arona-flatbuffers` via `go mod tidy` prior to `go build -mod=readonly ./...`, and skips tidying once `go.sum` is populated.
 
 ## Documentation
 
