@@ -1,0 +1,10 @@
+package battle
+
+type SpawnSourceConstraint_SourceType int32
+
+const (
+	SpawnSourceConstraint_SourceType_OriginEntity_FromSquad    SpawnSourceConstraint_SourceType = 0
+	SpawnSourceConstraint_SourceType_OriginEntity_NotFromSquad SpawnSourceConstraint_SourceType = 10
+	SpawnSourceConstraint_SourceType_Summoned_SquadFamily      SpawnSourceConstraint_SourceType = 20
+	SpawnSourceConstraint_SourceType_Summoned_NotSquadFamily   SpawnSourceConstraint_SourceType = 30
+)

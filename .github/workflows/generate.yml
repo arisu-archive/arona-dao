@@ -1,0 +1,204 @@
+name: Generate battle DAO models from Decompiled Code
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  repository_dispatch:
+    types: [generate-dao]
+  workflow_dispatch:
+    inputs:
+      force_update:
+        type: boolean
+        required: false
+        default: false
+        description: "Force update the library"
+      version:
+        type: string
+        required: false
+        default: ""
+        description: "Target Blue Archive APK version (defaults to latest)"
+      flatbuffers_version:
+        type: string
+        required: false
+        default: ""
+        description: "Target arona-flatbuffers tag (e.g. v0.14.0)"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generate-dao
+  cancel-in-progress: false
+
+jobs:
+  determine-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.get-version.outputs.skip }}
+      version: ${{ steps.get-version.outputs.version }}
+      flatbuffers_version: ${{ steps.get-version.outputs.flatbuffers_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+          sparse-checkout: |
+            version.txt
+            go.mod
+          sparse-checkout-cone-mode: false
+      - name: Check the APK version
+        id: get-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version || github.event.client_payload.version }}
+          INPUT_FB_VERSION: ${{ inputs.flatbuffers_version || github.event.client_payload.flatbuffers_version }}
+          FORCE_UPDATE: ${{ inputs.force_update || github.event.client_payload.force_update }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            target_version=$INPUT_VERSION
+          else
+            target_version=$(curl -sfL --retry 3 https://ba.pokeguy.dev/com.nexon.bluearchive/version.txt)
+            target_version=${target_version%$'\r'}
+          fi
+          if [[ ! "$target_version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "::error::Invalid APK version: $target_version"
+            exit 1
+          fi
+          echo "::notice title=Target APK Version::$target_version"
+
+          if [ -n "$INPUT_FB_VERSION" ] && [[ ! "$INPUT_FB_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid flatbuffers_version: $INPUT_FB_VERSION"
+            exit 1
+          fi
+          fb_version=$INPUT_FB_VERSION
+
+          echo "version=$target_version" >> "$GITHUB_OUTPUT"
+          echo "flatbuffers_version=$fb_version" >> "$GITHUB_OUTPUT"
+
+          if [ "$FORCE_UPDATE" = "true" ]; then
+            echo "Forcing update..."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          needs_update=false
+          if [ ! -f version.txt ]; then
+            echo "Version file not found."
+            needs_update=true
+          else
+            current_version=$(<version.txt)
+            current_version=${current_version%$'\r'}
+            if [ "$current_version" != "$target_version" ]; then
+              echo "Version changed ($current_version -> $target_version)."
+              needs_update=true
+            elif [ -n "$fb_version" ]; then
+              current_fb=""
+              if [ -f go.mod ]; then
+                current_fb=$(awk '$1 == "github.com/arisu-archive/arona-flatbuffers" { print $2; exit } $1 == "require" && $2 == "github.com/arisu-archive/arona-flatbuffers" { print $3; exit }' go.mod)
+                current_fb=${current_fb%$'\r'}
+              fi
+              if [ "$current_fb" != "$fb_version" ]; then
+                echo "Flatbuffers version in go.mod (${current_fb:-missing}) differs from ${fb_version}."
+                needs_update=true
+              fi
+            fi
+          fi
+
+          if [ "$needs_update" != "true" ]; then
+            echo "Already up to date (version=$current_version${fb_version:+, flatbuffers=$fb_version}). Skipping..."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$fb_version" ]; then
+            open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base master --head "chore/generate-dao-${target_version}" --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')
+            if [ -n "$open_pr" ]; then
+              echo "::notice::Open PR #${open_pr} already exists for chore/generate-dao-${target_version}; skipping unpinned run to avoid overwriting it."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+  generate-dao:
+    runs-on: ubuntu-latest
+    needs: determine-version
+    if: needs.determine-version.outputs.skip == 'false'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+      - name: Setup SSH agent
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY }}
+      - name: Download decompiled zip file
+        env:
+          VER: ${{ needs.determine-version.outputs.version }}
+        run: curl -sfL --retry 3 "https://ba.pokeguy.dev/com.nexon.bluearchive/${VER}/decompiled.zip" -o "${RUNNER_TEMP}/decompiled.zip"
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Generate battle DAO models
+        env:
+          GOPRIVATE: github.com/arisu-archive
+          VER: ${{ needs.determine-version.outputs.version }}
+          FB_VER: ${{ needs.determine-version.outputs.flatbuffers_version }}
+          DECOMPILED_ZIP: ${{ runner.temp }}/decompiled.zip
+          SKIP_LINT: "1"
+        run: |
+          cleanup_git() {
+            git config --global --unset url."git@github.com:".insteadOf "https://github.com/" || true
+          }
+          trap cleanup_git EXIT
+          git config --global --add url."git@github.com:".insteadOf "https://github.com/"
+          ./scripts/generate.sh com.nexon.bluearchive "$VER"
+          cleanup_git
+          trap - EXIT
+          if [ -n "$FB_VER" ]; then
+            GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/arona-flatbuffers@${FB_VER}"
+          fi
+          GOPRIVATE=github.com/arisu-archive go mod tidy
+      - name: Fix the linting issues
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: --fix ./...
+      - name: Build, vet, and test
+        run: |
+          go build ./...
+          go vet ./...
+          go test -race ./...
+      - name: Mint GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_CHAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_CHAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: master
+          branch: chore/generate-dao-${{ needs.determine-version.outputs.version }}
+          commit-message: "feat(dao): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          title: "feat(dao): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          body: "* Version: ${{ needs.determine-version.outputs.version }}"
+          labels: needs-review
+          add-paths: |
+            battle
+            version.txt
+            go.mod
+            go.sum
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          delete-branch: true
