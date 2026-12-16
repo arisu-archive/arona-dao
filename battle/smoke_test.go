@@ -383,7 +383,7 @@ func TestDecodeHealEffectAndBattleStatTypes(t *testing.T) {
 		t.Fatalf("SortStat = %d, want flatdata.StatTypeMoveSpeed (%d)", sortRule.SortStat, flatdata.StatTypeMoveSpeed)
 	}
 
-	// Exercise HealPower=4 wire decode and JSON parity (and confirm HealPower is distinct from minigame CriticalRate=4).
+	// Exercise HealPower=4 wire decode, typed constant parity, and numeric JSON parity.
 	healPowerDecoded, healErr := battle.DecodeLogicEffect(buildHealEffectPayload(csFlatDataStatHealPower))
 	if healErr != nil {
 		t.Fatalf("DecodeLogicEffect(HealEffectDAO HealPower) failed: %v", healErr)
@@ -392,8 +392,11 @@ func TestDecodeHealEffectAndBattleStatTypes(t *testing.T) {
 	if !ok {
 		t.Fatalf("decoded type = %T, want *battle.HealEffectDAO", healPowerDecoded)
 	}
-	if int32(healPower.BonusSource) != csFlatDataStatHealPower {
-		t.Fatalf("HealPower BonusSource = %d, want %d", healPower.BonusSource, csFlatDataStatHealPower)
+	if healPower.BonusSource != flatdata.StatTypeHealPower {
+		t.Fatalf("HealPower BonusSource = %d, want flatdata.StatTypeHealPower (%d)", healPower.BonusSource, flatdata.StatTypeHealPower)
+	}
+	if int32(flatdata.StatTypeHealPower) != csFlatDataStatHealPower {
+		t.Fatalf("flatdata.StatTypeHealPower = %d, want %d", flatdata.StatTypeHealPower, csFlatDataStatHealPower)
 	}
 	healPowerJSON, hpErr := json.Marshal(healPower)
 	if hpErr != nil {
