@@ -1,0 +1,72 @@
+package battle
+
+type HeroStatus int32
+
+const (
+	HeroStatus_None                     HeroStatus = 0
+	HeroStatus_Dead                     HeroStatus = 1100
+	HeroStatus_Dying                    HeroStatus = 1110
+	HeroStatus_Exiled                   HeroStatus = 1150
+	HeroStatus_Suppressed               HeroStatus = 1200
+	HeroStatus_Stasis                   HeroStatus = 1300
+	HeroStatus_Knockback                HeroStatus = 1410
+	HeroStatus_Pulling                  HeroStatus = 1420
+	HeroStatus_Airborn                  HeroStatus = 1430
+	HeroStatus_Stoned                   HeroStatus = 1500
+	HeroStatus_Stunned                  HeroStatus = 1600
+	HeroStatus_Paralysis                HeroStatus = 1601
+	HeroStatus_Emp                      HeroStatus = 1602
+	HeroStatus_Purify                   HeroStatus = 1603
+	HeroStatus_Groggy                   HeroStatus = 1604
+	HeroStatus_Hit                      HeroStatus = 1605
+	HeroStatus_Frozen                   HeroStatus = 1606
+	HeroStatus_Panic                    HeroStatus = 1610
+	HeroStatus_Charmed                  HeroStatus = 1710
+	HeroStatus_Fear                     HeroStatus = 1720
+	HeroStatus_Polymorph                HeroStatus = 1800
+	HeroStatus_ForcedIdle               HeroStatus = 1900
+	HeroStatus_Taunted                  HeroStatus = 2100
+	HeroStatus_ConcentratedTarget       HeroStatus = 2110
+	HeroStatus_Confusion                HeroStatus = 2120
+	HeroStatus_MindControlled           HeroStatus = 2200
+	HeroStatus_Silence                  HeroStatus = 2300
+	HeroStatus_Blind                    HeroStatus = 2400
+	HeroStatus_Entangle                 HeroStatus = 2500
+	HeroStatus_Slow                     HeroStatus = 2501
+	HeroStatus_DisableNormalAttack      HeroStatus = 2600
+	HeroStatus_DisableExSkill           HeroStatus = 2601
+	HeroStatus_DisablePassiveSkill      HeroStatus = 2602
+	HeroStatus_DisablePublicSkill       HeroStatus = 2603
+	HeroStatus_Immortal                 HeroStatus = 2700
+	HeroStatus_Indestructible           HeroStatus = 2701
+	HeroStatus_ImmuneDamageAttack       HeroStatus = 3150
+	HeroStatus_ImmuneDamageAll          HeroStatus = 3151
+	HeroStatus_ImmuneDamageBySkillType  HeroStatus = 3152
+	HeroStatus_ImmuneDead               HeroStatus = 3210
+	HeroStatus_ImmuneStoned             HeroStatus = 3220
+	HeroStatus_ImmuneKnockback          HeroStatus = 3230
+	HeroStatus_ImmunePulling            HeroStatus = 3240
+	HeroStatus_ImmuneAirborn            HeroStatus = 3250
+	HeroStatus_ImmuneStunned            HeroStatus = 3260
+	HeroStatus_ImmuneCharmed            HeroStatus = 3270
+	HeroStatus_ImmuneFear               HeroStatus = 3280
+	HeroStatus_ImmunePolymorph          HeroStatus = 3290
+	HeroStatus_ImmuneForcedIdle         HeroStatus = 3300
+	HeroStatus_ImmuneMindControl        HeroStatus = 3310
+	HeroStatus_ImmuneSilence            HeroStatus = 3320
+	HeroStatus_ImmuneBlind              HeroStatus = 3330
+	HeroStatus_ImmuneParalysis          HeroStatus = 3340
+	HeroStatus_ImmuneEmp                HeroStatus = 3350
+	HeroStatus_ImmunePurify             HeroStatus = 3360
+	HeroStatus_ImmuneGroggy             HeroStatus = 3370
+	HeroStatus_ImmuneConcentratedTarget HeroStatus = 3371
+	HeroStatus_ImmuneConfusion          HeroStatus = 3372
+	HeroStatus_ImmuneCrowdControl       HeroStatus = 3510
+	HeroStatus_ImmuneGroggyGaugeAdd     HeroStatus = 3520
+	HeroStatus_Rage                     HeroStatus = 4100
+	HeroStatus_Untargetable             HeroStatus = 4200
+	HeroStatus_AlwaysHit                HeroStatus = 4300
+	HeroStatus_Metamorph                HeroStatus = 4400
+	HeroStatus_Thorns                   HeroStatus = 5000
+	HeroStatus_All                      HeroStatus = 2147483647
+)

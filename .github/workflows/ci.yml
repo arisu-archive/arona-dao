@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Materialize missing release checksums
+        run: |
+          needs_tidy=false
+          for mod in github.com/arisu-archive/memorypack-go/v2 github.com/arisu-archive/arona-flatbuffers; do
+            ver=$(awk -v m="$mod" '$1 == m { print $2; exit } $1 == "require" && $2 == m { print $3; exit }' go.mod)
+            ver=${ver%$'\r'}
+            if [ -n "$ver" ] && { ! grep -Fq "${mod} ${ver} " go.sum || ! grep -Fq "${mod} ${ver}/go.mod " go.sum; }; then
+              needs_tidy=true
+            fi
+          done
+          if [ "$needs_tidy" = "true" ]; then
+            go mod tidy
+          fi
+      - run: go build -mod=readonly ./...
+      - run: go vet ./...
+      - run: go test -race ./...
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: --timeout 5m ./...
