@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -341,6 +342,209 @@ func TestGenerateScriptSuccessAndSkipLint(t *testing.T) {
 			}
 
 			assertSuccessfulRegen(t, fx, beforeSmoke)
+		})
+	}
+}
+
+func writeFixtureInputs(t *testing.T, battleDir, externalDir string) map[string][]byte {
+	t.Helper()
+	fixtures := map[string][]byte{
+		"testdata/attack.json":             []byte("2\n"),
+		"testdata/extra samples/nested.go": []byte("package fixture\n"),
+		"golden.txt":                       []byte("test\x00bytes"),
+		".fixture":                         []byte("preserve me"),
+	}
+	for rel, data := range fixtures {
+		dst := filepath.Join(battleDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
+			t.Fatalf("mkdir fixture %s: %v", rel, err)
+		}
+		if err := os.WriteFile(dst, data, 0o600); err != nil {
+			t.Fatalf("write fixture %s: %v", rel, err)
+		}
+	}
+	if err := os.Symlink(externalDir, filepath.Join(battleDir, "testdata", "ext_link")); err != nil {
+		t.Fatalf("create fixture symlink: %v", err)
+	}
+	return fixtures
+}
+
+func assertFixtureInputsPreserved(t *testing.T, battleDir, externalDir string, fixtures map[string][]byte) {
+	t.Helper()
+	for rel, want := range fixtures {
+		got, err := os.ReadFile(filepath.Join(battleDir, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatalf("read preserved fixture %s: %v", rel, err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatalf("fixture %s = %q, want %q", rel, got, want)
+		}
+	}
+	linkPath := filepath.Join(battleDir, "testdata", "ext_link")
+	info, err := os.Lstat(linkPath)
+	if err != nil {
+		t.Fatalf("lstat symlink %s: %v", linkPath, err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("%s was dereferenced instead of preserved as a symlink", linkPath)
+	}
+	target, err := os.Readlink(linkPath)
+	if err != nil {
+		t.Fatalf("readlink %s: %v", linkPath, err)
+	}
+	if target != externalDir {
+		t.Fatalf("symlink target = %q, want %q", target, externalDir)
+	}
+}
+
+func TestGenerateScriptPreservesFixturesAndSymlinks(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		skipLint string
+		wantLint bool
+	}{
+		{name: "Normal", skipLint: "0", wantLint: true},
+		{name: "SkipLint", skipLint: "1", wantLint: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			fx := newScriptFixture(t)
+			battleDir := filepath.Join(fx.repoDir, "battle")
+			externalDir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(externalDir, "secret.txt"), []byte("external\n"), 0o600); err != nil {
+				t.Fatalf("write external file: %v", err)
+			}
+
+			fixtures := writeFixtureInputs(t, battleDir, externalDir)
+			beforeSmoke, err := os.ReadFile(filepath.Join(battleDir, "smoke_test.go"))
+			if err != nil {
+				t.Fatalf("read before smoke_test.go: %v", err)
+			}
+
+			code, out := fx.run(t, []string{"SKIP_LINT=" + tc.skipLint})
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0 (output=%s)", code, out)
+			}
+			_, lintErr := os.Stat(fx.lintMark)
+			if tc.wantLint && lintErr != nil {
+				t.Fatalf("expected lint invocation, got err: %v", lintErr)
+			}
+			if !tc.wantLint && !os.IsNotExist(lintErr) {
+				t.Fatal("lint was invoked despite SKIP_LINT=1")
+			}
+
+			assertSuccessfulRegen(t, fx, beforeSmoke)
+			assertFixtureInputsPreserved(t, battleDir, externalDir, fixtures)
+		})
+	}
+}
+
+func TestGenerateScriptLintFailurePreservesFixtures(t *testing.T) {
+	t.Parallel()
+
+	fx := newScriptFixture(t)
+	battleDir := filepath.Join(fx.repoDir, "battle")
+	externalDir := t.TempDir()
+	fixtures := writeFixtureInputs(t, battleDir, externalDir)
+	beforeVer, err := os.ReadFile(filepath.Join(fx.repoDir, "version.txt"))
+	if err != nil {
+		t.Fatalf("read before version: %v", err)
+	}
+
+	code, out := fx.run(t, []string{"FAIL_LINT=1", "SKIP_LINT=0"})
+	if code != 23 {
+		t.Fatalf("exit code = %d, want 23 (output=%s)", code, out)
+	}
+
+	assertFixtureInputsPreserved(t, battleDir, externalDir, fixtures)
+	if _, statErr := os.Stat(filepath.Join(battleDir, "ObsoleteDAO.go")); statErr != nil {
+		t.Fatalf("expected ObsoleteDAO.go preserved on lint failure: %v", statErr)
+	}
+	afterVer, err := os.ReadFile(filepath.Join(fx.repoDir, "version.txt"))
+	if err != nil {
+		t.Fatalf("read after version: %v", err)
+	}
+	if !bytes.Equal(beforeVer, afterVer) {
+		t.Fatalf("version.txt = %q, want %q", afterVer, beforeVer)
+	}
+}
+
+func installConflictEntry(t *testing.T, kind, conflictPath, externalFile string) {
+	t.Helper()
+	if err := os.Remove(conflictPath); err != nil {
+		t.Fatalf("remove initial LogicEffectDAO.go: %v", err)
+	}
+	if err := os.WriteFile(externalFile, []byte("external-secret\n"), 0o600); err != nil {
+		t.Fatalf("write external file: %v", err)
+	}
+	if kind == "symlink" {
+		if err := os.Symlink(externalFile, conflictPath); err != nil {
+			t.Fatalf("create conflicting symlink: %v", err)
+		}
+		return
+	}
+	if err := os.MkdirAll(conflictPath, 0o750); err != nil {
+		t.Fatalf("create conflicting dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(conflictPath, "keep.txt"), []byte("keep\n"), 0o600); err != nil {
+		t.Fatalf("write dir keep.txt: %v", err)
+	}
+}
+
+func assertConflictEntryIntact(t *testing.T, kind, conflictPath, externalFile string) {
+	t.Helper()
+	if kind == "symlink" {
+		target, err := os.Readlink(conflictPath)
+		if err != nil || target != externalFile {
+			t.Fatalf("conflicting symlink changed: target=%q err=%v", target, err)
+		}
+		return
+	}
+	kept, err := os.ReadFile(filepath.Join(conflictPath, "keep.txt"))
+	if err != nil || string(kept) != "keep\n" {
+		t.Fatalf("conflicting dir keep.txt changed: %q err=%v", kept, err)
+	}
+}
+
+func TestGenerateScriptConflictWithGeneratedModelFailsCleanly(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []string{"symlink", "directory"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+
+			fx := newScriptFixture(t)
+			battleDir := filepath.Join(fx.repoDir, "battle")
+			conflictPath := filepath.Join(battleDir, "LogicEffectDAO.go")
+			externalFile := filepath.Join(t.TempDir(), "external.txt")
+			installConflictEntry(t, kind, conflictPath, externalFile)
+
+			beforeVer, err := os.ReadFile(filepath.Join(fx.repoDir, "version.txt"))
+			if err != nil {
+				t.Fatalf("read before version: %v", err)
+			}
+
+			code, out := fx.run(t, []string{"SKIP_LINT=1"})
+			if code == 0 {
+				t.Fatalf("expected non-zero exit on %s conflict, got 0 (output=%s)", kind, out)
+			}
+			if !strings.Contains(out, "conflicts with generated output") {
+				t.Fatalf("expected conflict diagnostic in output, got: %s", out)
+			}
+			afterVer, err := os.ReadFile(filepath.Join(fx.repoDir, "version.txt"))
+			if err != nil {
+				t.Fatalf("read after version: %v", err)
+			}
+			if !bytes.Equal(beforeVer, afterVer) {
+				t.Fatalf("version.txt = %q, want %q", afterVer, beforeVer)
+			}
+			if _, statErr := os.Stat(filepath.Join(battleDir, "ObsoleteDAO.go")); statErr != nil {
+				t.Fatalf("expected ObsoleteDAO.go preserved on conflict: %v", statErr)
+			}
+			assertConflictEntryIntact(t, kind, conflictPath, externalFile)
 		})
 	}
 }

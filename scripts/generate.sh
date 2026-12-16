@@ -39,7 +39,7 @@ cleanup() {
 	if [ "$committed" -eq 0 ] && [ "$swapped" -eq 1 ]; then
 		rm -rf battle
 		if [ "$had_battle" -eq 1 ] && [ -d "$tmp_dir/battle.backup" ]; then
-			mv "$tmp_dir/battle.backup" battle 2>/dev/null || cp -Rp "$tmp_dir/battle.backup" battle || true
+			mv "$tmp_dir/battle.backup" battle 2>/dev/null || cp -RpP "$tmp_dir/battle.backup" battle || true
 		fi
 		if [ "$had_version" -eq 1 ] && [ -f "$tmp_dir/version.backup" ]; then
 			cp -p "$tmp_dir/version.backup" version.txt 2>/dev/null || true
@@ -104,10 +104,18 @@ done
 gofmt -w "$stage_dir"
 
 if [ -d battle ]; then
-	while IFS= read -r -d '' test_file; do
-		cp -p "$test_file" "$stage_dir/"
-	done < <(find battle -maxdepth 1 -type f -name '*_test.go' -print0)
-	cp -Rp battle "$tmp_dir/battle.backup"
+	while IFS= read -r -d '' entry; do
+		name=${entry#battle/}
+		if [ ! -d "$entry" ] && [ ! -L "$entry" ] && [[ "$name" == *.go ]] && [[ "$name" != *_test.go ]]; then
+			continue
+		fi
+		if [ -e "$stage_dir/$name" ] || [ -L "$stage_dir/$name" ]; then
+			echo "Preserved entry conflicts with generated output: battle/$name" >&2
+			exit 1
+		fi
+		cp -RpP -- "$entry" "$stage_dir/$name"
+	done < <(find battle -mindepth 1 -maxdepth 1 -print0)
+	cp -RpP battle "$tmp_dir/battle.backup"
 	had_battle=1
 fi
 
