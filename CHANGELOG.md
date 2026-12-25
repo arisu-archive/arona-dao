@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/arisu-archive/arona-dao/compare/v1.0.0...v1.0.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** generate the models without an SSH key ([53576ab](https://github.com/arisu-archive/arona-dao/commit/53576ab959f34760df79109bafd5643553100a9d))
+* **ci:** generate the models without an SSH key ([900af26](https://github.com/arisu-archive/arona-dao/commit/900af268e964d8e9b8af80d892d16058b05da6eb))
+
 ## 1.0.0 (2026-12-16)
 
 
