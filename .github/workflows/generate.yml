@@ -133,10 +133,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           ref: master
-      - name: Setup SSH agent
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.BLUEARCHIVE_TOGO_PRIVATE_KEY }}
       - name: Download decompiled zip file
         env:
           VER: ${{ needs.determine-version.outputs.version }}
@@ -153,14 +149,7 @@ jobs:
           DECOMPILED_ZIP: ${{ runner.temp }}/decompiled.zip
           SKIP_LINT: "1"
         run: |
-          cleanup_git() {
-            git config --global --unset url."git@github.com:".insteadOf "https://github.com/" || true
-          }
-          trap cleanup_git EXIT
-          git config --global --add url."git@github.com:".insteadOf "https://github.com/"
           ./scripts/generate.sh com.nexon.bluearchive "$VER"
-          cleanup_git
-          trap - EXIT
           if [ -n "$FB_VER" ]; then
             GOPRIVATE=github.com/arisu-archive go get "github.com/arisu-archive/arona-flatbuffers@${FB_VER}"
           fi
