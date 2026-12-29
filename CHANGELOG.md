@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/arisu-archive/arona-dao/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* **stage:** add stage DAO package and two-package generator for 1.96.484093 ([#6](https://github.com/arisu-archive/arona-dao/issues/6)) ([c8bbb0a](https://github.com/arisu-archive/arona-dao/commit/c8bbb0ae14c19184e395133c02439545f2151a21))
+
+
+### Bug Fixes
+
+* **ci:** generate the models without an SSH key ([53576ab](https://github.com/arisu-archive/arona-dao/commit/53576ab959f34760df79109bafd5643553100a9d))
+* **ci:** generate the models without an SSH key ([900af26](https://github.com/arisu-archive/arona-dao/commit/900af268e964d8e9b8af80d892d16058b05da6eb))
+
 ## 1.0.0 (2026-12-16)
 
 
