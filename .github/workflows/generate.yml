@@ -1,4 +1,4 @@
-name: Generate battle DAO models from Decompiled Code
+name: Generate battle and stage DAO models from Decompiled Code
 
 on:
   schedule:
@@ -141,7 +141,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Generate battle DAO models
+      - name: Generate battle and stage DAO models
         env:
           GOPRIVATE: github.com/arisu-archive
           VER: ${{ needs.determine-version.outputs.version }}
@@ -179,12 +179,13 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           base: master
           branch: chore/generate-dao-${{ needs.determine-version.outputs.version }}
-          commit-message: "feat(dao): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
-          title: "feat(dao): generate battle DAO models for ${{ needs.determine-version.outputs.version }}"
+          commit-message: "feat(dao): generate battle and stage DAO models for ${{ needs.determine-version.outputs.version }}"
+          title: "feat(dao): generate battle and stage DAO models for ${{ needs.determine-version.outputs.version }}"
           body: "* Version: ${{ needs.determine-version.outputs.version }}"
           labels: needs-review
           add-paths: |
             battle
+            stage
             version.txt
             go.mod
             go.sum
